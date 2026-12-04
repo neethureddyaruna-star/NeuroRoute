@@ -90,7 +90,7 @@ Audio transcription through MLX Whisper is configured for macOS Apple Silicon. O
 ### 1. Clone the repository
 
 ```bash
-git clone <YOUR_GITHUB_REPOSITORY_URL>
+git clone https://github.com/neethureddyaruna-star/NeuroRoute.git
 cd NeuroRoute
 ```
 
