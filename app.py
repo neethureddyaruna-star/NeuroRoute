@@ -32,88 +32,156 @@ st.set_page_config(
 
 
 # ==================================================
+# ==================================================
+# ==================================================
 # CUSTOM DESIGN
 # ==================================================
 
 st.markdown("""
 <style>
+    /* Main application */
     .stApp {
-        background-color: #0b1020;
+        background-color: #f4f7fb;
+        color: #172033;
     }
 
     .block-container {
         padding-top: 1.5rem;
         padding-bottom: 2rem;
-        max-width: 1450px;
+        max-width: 1400px;
     }
 
+    /* Sidebar */
     [data-testid="stSidebar"] {
-        background-color: #111a2e;
-        border-right: 1px solid #26344d;
+        background-color: #ffffff;
+        border-right: 1px solid #e2e8f0;
     }
 
+    [data-testid="stSidebar"] * {
+        color: #26354b;
+    }
+
+    /* Headings and text */
+    h1, h2, h3, h4, h5 {
+        color: #172b4d !important;
+    }
+
+    p, label, li,
+    [data-testid="stMarkdownContainer"] {
+        color: #334155;
+    }
+
+    /* Metric cards */
     [data-testid="stMetric"] {
-        background: linear-gradient(145deg, #17243b, #111b2d);
-        border: 1px solid #293a56;
-        padding: 16px;
-        border-radius: 12px;
+        background-color: #ffffff;
+        border: 1px solid #e5eaf2;
+        padding: 18px;
+        border-radius: 14px;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
     }
 
     [data-testid="stMetricLabel"] {
-        color: #a8b8d0;
+        color: #64748b !important;
     }
 
     [data-testid="stMetricValue"] {
-        color: #f1f5f9;
+        color: #172b4d !important;
     }
 
+    /* Welcome header */
     .hero {
-        background: linear-gradient(110deg, #172554, #17243b, #132b36);
-        border: 1px solid #334b70;
+        background: linear-gradient(120deg, #e8f4ff, #e8f8f5);
+        border: 1px solid #d5e8f0;
         border-radius: 16px;
-        padding: 25px;
-        margin-bottom: 20px;
+        padding: 26px;
+        margin-bottom: 22px;
     }
 
     .hero h1 {
-        color: #f8fafc;
+        color: #17365d !important;
         margin-bottom: 5px;
     }
 
     .hero p {
-        color: #bfcee2;
+        color: #40566f !important;
         margin-bottom: 0;
     }
 
     .section-label {
-        color: #93c5fd;
+        color: #087e8b;
         font-size: 12px;
         font-weight: 700;
-        letter-spacing: 1.5px;
+        letter-spacing: 1px;
         text-transform: uppercase;
     }
 
+    /* Status cards */
     .status-card {
-        background-color: #142138;
-        border: 1px solid #2b405f;
-        border-radius: 12px;
-        padding: 15px;
+        background-color: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 16px;
         margin-bottom: 10px;
+        color: #26354b;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+
+    /* Buttons */
+    div.stButton > button {
+        border-radius: 9px;
+        font-weight: 600;
+        border: 1px solid #0d9488;
+        color: #087e78;
+        background-color: #ffffff;
     }
 
     div.stButton > button[kind="primary"] {
+        background-color: #0d9488;
+        color: #ffffff;
+        border-color: #0d9488;
+    }
+
+    /* Input fields */
+    .stTextInput input,
+    .stTextArea textarea {
+        background-color: #ffffff;
+        color: #172033;
+        border: 1px solid #cbd5e1;
         border-radius: 9px;
-        font-weight: 700;
+    }
+
+    [data-baseweb="select"] > div {
+        background-color: #ffffff;
+        color: #172033;
+        border-color: #cbd5e1;
+    }
+
+    /* Tables and separators */
+    [data-testid="stDataFrame"] {
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        background-color: #ffffff;
     }
 
     hr {
-        border-color: #26344d;
+        border-color: #e2e8f0;
+    }
+
+    /* Links */
+    a {
+        color: #087e8b !important;
+    }
+
+    /* Expanders */
+    [data-testid="stExpander"] {
+        background-color: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
     }
 </style>
 """, unsafe_allow_html=True)
 
 
-# ==================================================
 # SESSION STATE
 # ==================================================
 
