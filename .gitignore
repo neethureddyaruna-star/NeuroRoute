@@ -1,0 +1,43 @@
+
+# Python virtual environments
+.venv/
+venv/
+env/
+
+# Python cache and compiled files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# macOS and editor files
+.DS_Store
+.vscode/
+.idea/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Local uploads and generated temporary files
+data/uploads/*
+!data/uploads/.gitkeep
+
+# Local SQLite databases and backups
+data/*.db
+data/*.db-*
+
+# Generated benchmark reports
+evaluation/reports/*.json
+
+# Local backup files
+app_backup.py
+core/executor_backup.py
+tests/test_executor.py.
+
+# Local test media files
+data/*.wav
+data/*.m4a
+data/*.jpg
+data/*.png
+

@@ -1,0 +1,22 @@
+
+# NeuroRoute - Python dependencies
+
+# Application and API
+streamlit==1.68.0
+requests==2.34.2
+
+# Data processing and visualization
+pandas==3.1.2
+numpy==2.5.5
+plotly==7.2.0
+
+# Document and image processing
+PyMuPDF==2.2
+Pillow==13.0.0
+
+# Retrieval-Augmented Generation (RAG)
+sentence-transformers==6.3.0
+faiss-cpu==1.16.0
+
+# Apple Silicon audio transcription
+mlx-whisper==0.4.3; sys_platform == "darwin" and platform_machine == "arm64"
