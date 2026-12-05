@@ -1,6 +1,10 @@
 import re
 
-from models.llm_manager import generate_response
+from models.llm_manager import (
+    generate_response,
+    reset_last_generation_metrics,
+    get_last_generation_metrics
+)
 from tools.calculator import calculate
 from tools.image_processor import describe_image
 from tools.audio_processor import transcribe_audio
@@ -50,6 +54,18 @@ def execute_route(
         "verification_checks": 0,
         "verification_model_calls": 0
     }
+
+    # Track token usage across answer-generation attempts.
+    token_attempts = []
+
+    def record_token_usage(metrics):
+        token_attempts.append({
+            "model": metrics.get("model"),
+            "prompt_tokens": metrics.get("prompt_tokens"),
+            "generated_tokens": metrics.get("generated_tokens"),
+            "total_tokens": metrics.get("total_tokens")
+        })
+
 
     model = route["model"]
     strategy = route["strategy"]
@@ -238,10 +254,14 @@ def execute_route(
 
     counters["answer_generation_calls"] += 1
 
+    reset_last_generation_metrics()
     initial_response = generate_response(
         prompt=prompt,
         model=initial_model
     )
+    initial_metrics = get_last_generation_metrics()
+    if initial_metrics is not None:
+        record_token_usage(initial_metrics)
 
     initial_result = evaluate_attempt(initial_response)
     selected_result = initial_result
@@ -305,11 +325,15 @@ def execute_route(
         # Limit retry output to reduce unnecessary generation.
         counters["answer_generation_calls"] += 1
 
+        reset_last_generation_metrics()
         retry_response = generate_response(
             prompt=retry_prompt,
             model=retry_model,
             num_predict=512
         )
+        retry_metrics = get_last_generation_metrics()
+        if retry_metrics is not None:
+            record_token_usage(retry_metrics)
 
         retry_result = evaluate_attempt(retry_response)
 
@@ -418,6 +442,25 @@ def execute_route(
     except Exception as error:
         print(f"Database logging error: {error}")
 
+    measured_attempts = [
+        attempt for attempt in token_attempts
+        if attempt["prompt_tokens"] is not None
+        and attempt["generated_tokens"] is not None
+    ]
+
+    total_prompt_tokens = (
+        sum(item["prompt_tokens"] for item in measured_attempts)
+        if measured_attempts else None
+    )
+    total_generated_tokens = (
+        sum(item["generated_tokens"] for item in measured_attempts)
+        if measured_attempts else None
+    )
+    total_tokens = (
+        total_prompt_tokens + total_generated_tokens
+        if measured_attempts else None
+    )
+
     # 14. Calculate actual model-call totals.
     total_model_calls = (
         counters["answer_generation_calls"]
@@ -459,5 +502,15 @@ def execute_route(
         "answer_generation_calls": counters["answer_generation_calls"],
         "verification_checks": counters["verification_checks"],
         "verification_model_calls": counters["verification_model_calls"],
+        "token_usage": {
+            "attempts": token_attempts,
+            "measured_attempts": len(measured_attempts),
+            "prompt_tokens": total_prompt_tokens,
+            "generated_tokens": total_generated_tokens,
+            "total_tokens": total_tokens
+        },
+        "prompt_tokens": total_prompt_tokens,
+        "generated_tokens": total_generated_tokens,
+        "total_tokens": total_tokens,
         "total_model_calls": total_model_calls
     }

@@ -1,4 +1,5 @@
 import json
+import statistics
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -20,6 +21,32 @@ SUCCESS_STATUSES = {
 }
 
 REPORT_DIRECTORY = Path(__file__).resolve().parent / "reports"
+
+
+
+def _latency_statistics(values):
+    """Return descriptive statistics for measured latency values."""
+    valid = sorted(
+        value for value in values
+        if isinstance(value, (int, float))
+    )
+
+    if not valid:
+        return {
+            "median_seconds": None,
+            "minimum_seconds": None,
+            "maximum_seconds": None,
+            "standard_deviation_seconds": None
+        }
+
+    return {
+        "median_seconds": round(statistics.median(valid), 3),
+        "minimum_seconds": round(min(valid), 3),
+        "maximum_seconds": round(max(valid), 3),
+        "standard_deviation_seconds": round(
+            statistics.pstdev(valid), 3
+        ) if len(valid) > 1 else 0.0
+    }
 
 
 def _save_report(report, report_type):
@@ -61,31 +88,15 @@ def _save_report(report, report_type):
 
 
 def _extract_metrics(result):
-    """
-    Extract execution and computational metrics.
-
-    Call counts are taken from actual executor counters.
-    Missing counters are reported as zero, never estimated.
-    """
+    """Extract execution, computational, and token metrics."""
 
     quality = result.get("quality") or {}
     confidence = result.get("confidence") or {}
+    token_usage = result.get("token_usage") or {}
 
-    answer_generation_calls = result.get(
-        "answer_generation_calls",
-        0
-    )
-
-    verification_checks = result.get(
-        "verification_checks",
-        0
-    )
-
-    verification_model_calls = result.get(
-        "verification_model_calls",
-        0
-    )
-
+    answer_generation_calls = result.get("answer_generation_calls", 0)
+    verification_checks = result.get("verification_checks", 0)
+    verification_model_calls = result.get("verification_model_calls", 0)
     total_model_calls = result.get(
         "total_model_calls",
         answer_generation_calls + verification_model_calls
@@ -93,33 +104,31 @@ def _extract_metrics(result):
 
     return {
         "quality_score": quality.get("quality_score", 0),
-        "confidence_score": confidence.get(
-            "confidence_score", 0
-        ),
-        "execution_status": result.get(
-            "execution_status", "unknown"
-        ),
-        "selected_model": result.get(
-            "selected_model", "unknown"
-        ),
-        "retry_attempted": result.get(
-            "retry_attempted", False
-        ),
-        "retry_improved": result.get(
-            "retry_improved", False
-        ),
+        "confidence_score": confidence.get("confidence_score", 0),
+        "execution_status": result.get("execution_status", "unknown"),
+        "selected_model": result.get("selected_model", "unknown"),
+        "retry_attempted": result.get("retry_attempted", False),
+        "retry_improved": result.get("retry_improved", False),
 
-        # Explicit, measured counters.
         "answer_generation_calls": answer_generation_calls,
         "verification_checks": verification_checks,
         "verification_model_calls": verification_model_calls,
         "total_model_calls": total_model_calls,
 
-        # Backward-compatible names for existing dashboard code.
         "generation_calls": answer_generation_calls,
-        "verification_calls": verification_checks
-    }
+        "verification_calls": verification_checks,
 
+        # Actual token counts reported by Ollama.
+        "prompt_tokens": token_usage.get(
+            "prompt_tokens", result.get("prompt_tokens")
+        ),
+        "generated_tokens": token_usage.get(
+            "generated_tokens", result.get("generated_tokens")
+        ),
+        "total_tokens": token_usage.get(
+            "total_tokens", result.get("total_tokens")
+        )
+    }
 
 def _summarize_runs(runs):
     """Calculate aggregate metrics without hiding failed runs."""
@@ -128,17 +137,14 @@ def _summarize_runs(runs):
         run for run in runs
         if run.get("execution_status") in SUCCESS_STATUSES
     ]
-
     review = [
         run for run in runs
         if run.get("execution_status") == "needs_review"
     ]
-
     stopped = [
         run for run in runs
         if run.get("execution_status") == "stopped"
     ]
-
     failed = [
         run for run in runs
         if run.get("execution_status") == "failed"
@@ -150,20 +156,16 @@ def _summarize_runs(runs):
             for item in items
             if isinstance(item.get(field), (int, float))
         ]
-
         if not values:
             return None
-
         return round(sum(values) / len(values), 2)
 
     cost_counts = {}
-
     for run in runs:
         tier = run.get("estimated_cost_level", "unknown")
         cost_counts[tier] = cost_counts.get(tier, 0) + 1
 
     model_counts = {}
-
     for run in runs:
         model = run.get("selected_model", "unknown")
         model_counts[model] = model_counts.get(model, 0) + 1
@@ -177,17 +179,28 @@ def _summarize_runs(runs):
         "success_rate_percent": round(
             len(successful) / len(runs) * 100, 2
         ) if runs else 0,
-        "average_quality": average(
-            successful, "quality_score"
-        ),
-        "average_confidence": average(
-            successful, "confidence_score"
-        ),
+
+        "average_quality": average(successful, "quality_score"),
+        "average_confidence": average(successful, "confidence_score"),
         "average_latency_seconds": average(
             successful, "execution_time_seconds"
         ),
 
-        # Explicit measured counter summaries.
+        "latency_statistics": _latency_statistics([
+            run["execution_time_seconds"]
+            for run in successful
+            if isinstance(run.get("execution_time_seconds"), (int, float))
+        ]),
+        "all_run_latency_statistics": _latency_statistics([
+            run["execution_time_seconds"]
+            for run in runs
+            if isinstance(run.get("execution_time_seconds"), (int, float))
+        ]),
+        "measured_latency_count": sum(
+            1 for run in runs
+            if isinstance(run.get("execution_time_seconds"), (int, float))
+        ),
+
         "average_answer_generation_calls": average(
             runs, "answer_generation_calls"
         ),
@@ -200,27 +213,27 @@ def _summarize_runs(runs):
         "average_total_model_calls": average(
             runs, "total_model_calls"
         ),
+        "average_generation_calls": average(runs, "generation_calls"),
+        "average_verification_calls": average(runs, "verification_calls"),
 
-        # Backward-compatible dashboard summary names.
-        "average_generation_calls": average(
-            runs, "generation_calls"
+        # Token usage is reported only when Ollama supplied measurements.
+        "measured_token_runs": sum(
+            1 for run in runs
+            if isinstance(run.get("total_tokens"), (int, float))
         ),
-        "average_verification_calls": average(
-            runs, "verification_calls"
-        ),
+        "average_prompt_tokens": average(runs, "prompt_tokens"),
+        "average_generated_tokens": average(runs, "generated_tokens"),
+        "average_total_tokens": average(runs, "total_tokens"),
 
         "estimated_cost_distribution": cost_counts,
         "selected_model_distribution": model_counts,
         "retry_count": sum(
-            1 for run in runs
-            if run.get("retry_attempted")
+            1 for run in runs if run.get("retry_attempted")
         ),
         "retry_improvement_count": sum(
-            1 for run in runs
-            if run.get("retry_improved")
+            1 for run in runs if run.get("retry_improved")
         )
     }
-
 
 def _build_run_record(result, elapsed_time, cost):
     """Build a consistent benchmark record from executor output."""
@@ -238,22 +251,19 @@ def _build_run_record(result, elapsed_time, cost):
         "retry_attempted": metrics["retry_attempted"],
         "retry_improved": metrics["retry_improved"],
 
-        "answer_generation_calls": metrics[
-            "answer_generation_calls"
-        ],
-        "verification_checks": metrics[
-            "verification_checks"
-        ],
-        "verification_model_calls": metrics[
-            "verification_model_calls"
-        ],
+        "answer_generation_calls": metrics["answer_generation_calls"],
+        "verification_checks": metrics["verification_checks"],
+        "verification_model_calls": metrics["verification_model_calls"],
         "total_model_calls": metrics["total_model_calls"],
 
-        # Retain fields used by existing dashboard code.
         "generation_calls": metrics["generation_calls"],
-        "verification_calls": metrics["verification_calls"]
-    }
+        "verification_calls": metrics["verification_calls"],
 
+        # Preserve actual Ollama token measurements in each run.
+        "prompt_tokens": metrics["prompt_tokens"],
+        "generated_tokens": metrics["generated_tokens"],
+        "total_tokens": metrics["total_tokens"]
+    }
 
 def run_fixed_pipeline(user_input):
     """Run every request through the same fixed pipeline."""
@@ -541,6 +551,7 @@ def run_repeated_strategy_benchmark(
             strategy,
             {
                 "execution_count": 0,
+                "latencies": [],
                 "total_quality": 0,
                 "total_time": 0,
                 "total_confidence": 0,
@@ -554,6 +565,7 @@ def run_repeated_strategy_benchmark(
         stats = grouped_results[complexity][strategy]
 
         stats["execution_count"] += 1
+        stats["latencies"].append(result["execution_time"])
         stats["total_quality"] += result["quality_score"]
         stats["total_time"] += result["execution_time"]
         stats["total_confidence"] += result["confidence_score"]
@@ -588,6 +600,9 @@ def run_repeated_strategy_benchmark(
                 ),
                 "average_time": round(
                     stats["total_time"] / count, 3
+                ),
+                "latency_statistics": _latency_statistics(
+                    stats["latencies"]
                 ),
                 "average_answer_generation_calls": round(
                     stats["total_answer_generation_calls"] / count, 2
