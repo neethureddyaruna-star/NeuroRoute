@@ -33,11 +33,15 @@ evaluation/reports/*.json
 # Local backup files
 app_backup.py
 core/executor_backup.py
-tests/test_executor.py.
+tests/test_executor.py
+*.before-redesign
+*.token-backup*
 
 # Local test media files
 data/*.wav
 data/*.m4a
 data/*.jpg
 data/*.png
-
+test_neuroroute_audio.*
+test_neuroroute_image.png
+tests/test_executor.py.
